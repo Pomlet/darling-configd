@@ -18,13 +18,12 @@ add_definitions(-DPRIVATE)
 mig(config.defs)
 mig(helper/helper.defs)
 
-# SystemConfiguration is a framework that is intended to allow an application access to a device’s
-# network configuration setting. For the time being, we are sticking with a stub implementation until we
-# have a better understanding of which code we can use from Apple V.S. code that would need to be
-# re-implemented from scratch or kept as a stub.
+# Darling providers implement services that do not have a configd backend.
+# Unimplemented entry points remain in the stub providers.
 
 set(sc_sources
 	../darling/src/SystemConfiguration.fproj/stubs.c
+	../darling/src/SystemConfiguration.fproj/Reachability.c
 	../darling/src/SystemConfiguration.fproj/stubs.cpp
 	#helper/SCHelper_client.c
 	#BondConfiguration.c
