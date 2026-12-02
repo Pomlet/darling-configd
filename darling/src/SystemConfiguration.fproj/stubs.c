@@ -134,7 +134,7 @@ SCNetworkConnectionRef SCNetworkConnectionCreateWithServiceID(CFAllocatorRef all
  *
  * Change notifications are not implemented. Scheduling on a run loop or a
  * dispatch queue delivers the flags once, as macOS does for the first path
- * evaluation. ported from Oriel's synthetic-online monitors.
+ * evaluation; ported from Oriel's synthetic-online monitors.
  */
 struct reachabilityCallback {
 	unsigned references;
