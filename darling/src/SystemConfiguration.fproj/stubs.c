@@ -9,6 +9,7 @@
 #include <net/if.h>
 #include <netinet/in.h>
 #include <pthread.h>
+#include <regex.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
@@ -974,6 +975,59 @@ CFPropertyListRef SCDynamicStoreCopyValue(SCDynamicStoreRef store, CFStringRef k
 		&kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
 	CFRelease(primary);
 	return value;
+}
+
+// The keys SCDynamicStoreCopyValue has a value for, whose names match the POSIX
+// extended regular expression pattern.
+CFArrayRef SCDynamicStoreCopyKeyList(SCDynamicStoreRef store, CFStringRef pattern)
+{
+	CFStringRef entities[] = { kSCEntNetIPv4, kSCEntNetIPv6 };
+	int families[] = { AF_INET, AF_INET6 };
+	CFMutableArrayRef keys;
+	char *cPattern;
+	CFIndex size;
+	regex_t regex;
+	int err;
+
+	if (pattern == NULL || CFGetTypeID(pattern) != CFStringGetTypeID())
+		return NULL;
+	if (store != NULL && !isStore(store))
+		return NULL;
+
+	size = CFStringGetMaximumSizeForEncoding(CFStringGetLength(pattern), kCFStringEncodingUTF8) + 1;
+	cPattern = malloc(size);
+	if (cPattern == NULL)
+		return NULL;
+	if (!CFStringGetCString(pattern, cPattern, size, kCFStringEncodingUTF8)) {
+		free(cPattern);
+		return NULL;
+	}
+	err = regcomp(&regex, cPattern, REG_EXTENDED | REG_NOSUB);
+	free(cPattern);
+	if (err != 0)
+		return NULL;
+
+	keys = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+	for (size_t i = 0; i < sizeof(entities) / sizeof(entities[0]); i++) {
+		CFStringRef key, primary;
+		char cKey[256];
+
+		primary = copyPrimaryInterface(families[i]);
+		if (primary == NULL)
+			continue;
+		CFRelease(primary);
+
+		key = SCDynamicStoreKeyCreateNetworkGlobalEntity(NULL, kSCDynamicStoreDomainState, entities[i]);
+		if (key == NULL)
+			continue;
+		if (CFStringGetCString(key, cKey, sizeof(cKey), kCFStringEncodingUTF8)
+				&& regexec(&regex, cKey, 0, NULL, 0) == 0)
+			CFArrayAppendValue(keys, key);
+		CFRelease(key);
+	}
+
+	regfree(&regex);
+	return keys;
 }
 
 CFStringRef SCDynamicStoreKeyCreateComputerName(CFAllocatorRef allocator) {
